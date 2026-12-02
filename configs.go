@@ -1215,13 +1215,17 @@ func (config DeleteWebhookConfig) params() (Params, error) {
 
 // InlineConfig contains information on making an InlineQuery response.
 type InlineConfig struct {
-	InlineQueryID     string        `json:"inline_query_id"`
-	Results           []interface{} `json:"results"`
-	CacheTime         int           `json:"cache_time"`
-	IsPersonal        bool          `json:"is_personal"`
-	NextOffset        string        `json:"next_offset"`
-	SwitchPMText      string        `json:"switch_pm_text"`
-	SwitchPMParameter string        `json:"switch_pm_parameter"`
+	InlineQueryID string        `json:"inline_query_id"`
+	Results       []interface{} `json:"results"`
+	CacheTime     int           `json:"cache_time"`
+	// DisableCache sends cache_time=0 so Telegram does not cache the results.
+	// CacheTime alone cannot do this, because a zero value is treated as unset
+	// and Telegram then falls back to its default of 300 seconds.
+	DisableCache      bool   `json:"-"`
+	IsPersonal        bool   `json:"is_personal"`
+	NextOffset        string `json:"next_offset"`
+	SwitchPMText      string `json:"switch_pm_text"`
+	SwitchPMParameter string `json:"switch_pm_parameter"`
 }
 
 func (config InlineConfig) method() string {
@@ -1232,7 +1236,11 @@ func (config InlineConfig) params() (Params, error) {
 	params := make(Params)
 
 	params["inline_query_id"] = config.InlineQueryID
-	params.AddNonZero("cache_time", config.CacheTime)
+	if config.DisableCache && config.CacheTime == 0 {
+		params["cache_time"] = "0"
+	} else {
+		params.AddNonZero("cache_time", config.CacheTime)
+	}
 	params.AddBool("is_personal", config.IsPersonal)
 	params.AddNonEmpty("next_offset", config.NextOffset)
 	params.AddNonEmpty("switch_pm_text", config.SwitchPMText)
@@ -2565,4 +2573,75 @@ func prepareInputMediaForFiles(inputMedia []interface{}) []RequestFile {
 	}
 
 	return files
+}
+
+// ForwardMessagesConfig contains information about a forwardMessages request.
+type ForwardMessagesConfig struct {
+	BaseChat
+	FromChatID          int64 // required
+	FromChannelUsername string
+	MessageIDs          []int // required, 1-100 identifiers in increasing order
+}
+
+func (config ForwardMessagesConfig) params() (Params, error) {
+	params, err := config.BaseChat.params()
+	if err != nil {
+		return params, err
+	}
+
+	params.AddFirstValid("from_chat_id", config.FromChatID, config.FromChannelUsername)
+	err = params.AddInterface("message_ids", config.MessageIDs)
+
+	return params, err
+}
+
+func (config ForwardMessagesConfig) method() string {
+	return "forwardMessages"
+}
+
+// CopyMessagesConfig contains information about a copyMessages request.
+type CopyMessagesConfig struct {
+	BaseChat
+	FromChatID          int64 // required
+	FromChannelUsername string
+	MessageIDs          []int // required, 1-100 identifiers in increasing order
+	RemoveCaption       bool
+}
+
+func (config CopyMessagesConfig) params() (Params, error) {
+	params, err := config.BaseChat.params()
+	if err != nil {
+		return params, err
+	}
+
+	params.AddFirstValid("from_chat_id", config.FromChatID, config.FromChannelUsername)
+	params.AddBool("remove_caption", config.RemoveCaption)
+	err = params.AddInterface("message_ids", config.MessageIDs)
+
+	return params, err
+}
+
+func (config CopyMessagesConfig) method() string {
+	return "copyMessages"
+}
+
+// DeleteMessagesConfig contains information of several messages in a chat to
+// delete at once.
+type DeleteMessagesConfig struct {
+	ChannelUsername string
+	ChatID          int64
+	MessageIDs      []int // required, 1-100 identifiers
+}
+
+func (config DeleteMessagesConfig) method() string {
+	return "deleteMessages"
+}
+
+func (config DeleteMessagesConfig) params() (Params, error) {
+	params := make(Params)
+
+	params.AddFirstValid("chat_id", config.ChatID, config.ChannelUsername)
+	err := params.AddInterface("message_ids", config.MessageIDs)
+
+	return params, err
 }
