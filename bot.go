@@ -692,6 +692,34 @@ func (bot *BotAPI) CopyMessage(config CopyMessageConfig) (MessageID, error) {
 	return messageID, err
 }
 
+// CopyMessages copies several messages at once and returns the identifiers of
+// the new messages.
+func (bot *BotAPI) CopyMessages(config CopyMessagesConfig) ([]MessageID, error) {
+	resp, err := bot.Request(config)
+	if err != nil {
+		return nil, err
+	}
+
+	var messageIDs []MessageID
+	err = json.Unmarshal(resp.Result, &messageIDs)
+
+	return messageIDs, err
+}
+
+// ForwardMessages forwards several messages at once and returns the
+// identifiers of the new messages.
+func (bot *BotAPI) ForwardMessages(config ForwardMessagesConfig) ([]MessageID, error) {
+	resp, err := bot.Request(config)
+	if err != nil {
+		return nil, err
+	}
+
+	var messageIDs []MessageID
+	err = json.Unmarshal(resp.Result, &messageIDs)
+
+	return messageIDs, err
+}
+
 // AnswerWebAppQuery sets the result of an interaction with a Web App and send a
 // corresponding message on behalf of the user to the chat from which the query originated.
 func (bot *BotAPI) AnswerWebAppQuery(config AnswerWebAppQueryConfig) (SentWebAppMessage, error) {
